@@ -1,10 +1,14 @@
 # Inquisitorium
 
-El ZIP de la captura contiene un archivo llamado `factura.pdf.exe`. El informe muestra el nombre completo, dónde estaba y qué hizo saltar el aviso.
+Inquisitorium analiza en Linux correos, documentos y archivos comprimidos sin ejecutar su contenido. El informe muestra la ruta hasta el archivo que provocó cada alerta y qué partes quedaron sin revisar.
 
-![Análisis de un ZIP de prueba con un ejecutable inofensivo de doble extensión](docs/captura.png)
+Para este ejemplo metí un ejecutable inofensivo llamado `factura.pdf.exe` en un ZIP. Con las extensiones ocultas parece un PDF. La alerta señala la doble extensión, aunque eso por sí solo no demuestra que el archivo contenga malware.
 
-Inquisitorium analiza archivos y carpetas en Linux. Abre los adjuntos y los comprimidos dentro de un entorno aislado con [Bubblewrap](https://github.com/containers/bubblewrap). Examina cada pieza con ClamAV, reglas de [YARA Forge](https://yarahq.github.io/) y comprobaciones propias, sin ejecutar el contenido.
+![Inquisitorium en Kitty. El informe muestra factura.zip y el ejecutable de doble extensión que contiene](docs/captura.png)
+
+*Captura de mi máquina virtual JeKiRo en VMware con firmas y reglas de prueba. El prefijo `demo` pertenece al entorno de pruebas. Para analizar un archivo, usa `inquisitorium factura.zip`.*
+
+El programa abre los adjuntos dentro de un entorno aislado con [Bubblewrap](https://github.com/containers/bubblewrap). Combina ClamAV, reglas de [YARA Forge](https://yarahq.github.io/) y comprobaciones propias.
 
 ## Instalación
 
@@ -45,12 +49,12 @@ Una extensión engañosa puede provocar una alerta incluso con un archivo inofen
 
 ## Formatos
 
-| | |
+| Tipo | Formatos y contenido |
 |---|---|
-| **Comprimidos** | zip, 7z, rar, tar, gz, bz2, xz, zst, lz4, lz, cab, arj, cpio. También partidos en trozos |
+| **Comprimidos** | zip, 7z, rar, tar, gz, bz2, xz, zst, lz4, lz, cab, arj, cpio. También admite archivos divididos en varios volúmenes |
 | **Discos** | iso, img, vhd, vhdx, vmdk, qcow2, vdi, dmg, wim, squashfs |
-| **Instaladores** | NSIS, Inno Setup, msi, deb, rpm, apk, AppImage, `.run`, PyInstaller. También el guion con lo que hacen al instalarse |
-| **Documentos** | Word, Excel, PowerPoint, OpenDocument, PDF, RTF y OneNote, con sus macros y lo que lleven incrustado |
+| **Instaladores** | NSIS, Inno Setup, msi, deb, rpm, apk, AppImage, `.run`, PyInstaller. Incluye los scripts de instalación |
+| **Documentos** | Word, Excel, PowerPoint, OpenDocument, PDF, RTF y OneNote, con macros y objetos incrustados |
 | **Correos** | eml, mbox, winmail.dat. Si la contraseña del adjunto va escrita en el correo, la usa |
 
 ## Privacidad y límites
