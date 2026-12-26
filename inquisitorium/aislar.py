@@ -14,6 +14,7 @@ from pathlib import Path
 
 from . import motores
 from .modelo import Limites, Pieza, Senal
+from .paquetes import instalar
 
 TOPE_RESPUESTA = 400 << 20
 SUCIO = re.compile("[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\ud800-\udfff]")
@@ -64,7 +65,7 @@ def _montajes() -> list[str]:
 def _bwrap(taller: Path, entradas: list[tuple[Path, str]], datos: list[Path]) -> list[str]:
     programa = shutil.which("bwrap")
     if not programa:
-        raise SinCelda("Falta bubblewrap, que es lo que encierra a los archivos: sudo apt install bubblewrap")
+        raise SinCelda(f"Falta bubblewrap, que es lo que encierra a los archivos: {instalar('bubblewrap')}")
     orden = [programa, "--unshare-all", "--die-with-parent", "--new-session", "--cap-drop", "ALL", "--clearenv",
              "--setenv", "PATH", "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "--setenv", "LANG", "C.UTF-8", "--setenv", "LC_ALL", "C.UTF-8",
              "--setenv", "TMPDIR", "/taller/tmp", "--setenv", "HOME", "/taller/tmp", "--setenv", "PYTHONDONTWRITEBYTECODE", "1",

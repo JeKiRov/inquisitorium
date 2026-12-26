@@ -217,7 +217,7 @@ def _tar(t, p: Pieza, d) -> None:
                 if m.isreg() or m.issparse():
                     f = tar.extractfile(m)
                     if f is not None:
-                        t.guardar(p, m.name, iter(lambda: f.read(TROZO), b""))
+                        t.guardar(p, m.name, iter(lambda f=f: f.read(TROZO), b""))
     except (tarfile.TarError, OSError, ValueError, EOFError, OverflowError):
         p.falla("El TAR está dañado: solo se ha mirado una parte")
     if d[visto:].strip(b"\0"):
@@ -327,6 +327,8 @@ def _siete(t, p: Pieza, avisa: bool = True, tipo: str = "") -> bool:
     except subprocess.TimeoutExpired:
         quejas = "tiempo"
         p.falla("Tarda demasiado en descomprimirse")
+    if p.tipo == "rar" and "Unsupported Method" in quejas and shutil.which("unrar"):
+        quejas = _unrar(p, clave, destino, tope)
     sacados = t.recoger(p, destino)
     if lista["roto"] and p.tipo not in EJECUTABLES:
         p.falla("Está dañado: puede faltar contenido")
@@ -337,14 +339,26 @@ def _siete(t, p: Pieza, avisa: bool = True, tipo: str = "") -> bool:
         if hijo and hijo.tipo not in CONTENEDORES and hijo.tipo not in EJECUTABLES and resto[:2] != b"\x30\x82":  # 30 82: una firma digital
             p.falla(f"Detrás lleva {len(resto)} bytes que no se entienden")
     if "Unsupported Method" in quejas:
-        p.falla("Usa una compresión que 7-Zip no sabe leer" + (" (en Debian y Kali: instala 7zip-rar o unrar)" if p.tipo == "rar" else ""))
+        p.falla("Usa una compresión que 7-Zip no sabe leer" + (" (instala 7zip-rar o unrar)" if p.tipo == "rar" else ""))
     elif "Wrong password" in quejas:
         p.falla("Tiene archivos cifrados con otra contraseña")
     elif sacados < lista["archivos"]:
-        p.falla(f"Su índice dice {lista['archivos']} archivos y solo han salido {sacados}")
+        p.falla(f"Su índice dice {lista['archivos']} archivo{'s' * (lista['archivos'] != 1)} y solo {'ha salido' if sacados == 1 else 'han salido'} {sacados}")
     elif re.search(r"(Data|CRC) (E|e)rror|Unexpected end|Headers Error", quejas) or r.returncode == 2 and re.search(r"^ERROR", quejas, re.M):
         p.falla("Está dañado: puede faltar contenido")
     return True
+
+
+def _unrar(p: Pieza, clave: str, destino: Path, tope: float) -> str:
+    """Hay versiones de 7-Zip sin el lector de RAR: ven los nombres, pero sacan archivos vacíos."""
+    shutil.rmtree(destino)
+    destino.mkdir()
+    try:
+        r = subprocess.run(["unrar", "x", "-y", "-o+", "-idq", f"-p{clave or '-'}", "--", str(p.ruta), f"{destino}/"], stdin=subprocess.DEVNULL, capture_output=True, timeout=tope)
+    except subprocess.TimeoutExpired:
+        p.falla("Tarda demasiado en descomprimirse")
+        return ""
+    return "" if r.returncode == 0 else "Data Error"
 
 
 def d_cola(p: Pieza, largo: int) -> bytes:
@@ -379,6 +393,8 @@ def _lista_siete(ruta: Path, clave: str, forma: list[str]) -> dict:
 
 def _acierta(ruta: Path, clave: str, forma: list[str]) -> bool:
     r = subprocess.run([SIETE, "t", "-bso0", "-bsp0", *forma, f"-p{clave}", "--", str(ruta)], stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
+    if b"Unsupported Method" in r.stderr + r.stdout and shutil.which("unrar"):
+        r = subprocess.run(["unrar", "t", "-idq", f"-p{clave or '-'}", "--", str(ruta)], stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
     return r.returncode == 0
 
 
@@ -550,6 +566,9 @@ def _ole(t, p: Pieza, d) -> None:
         for parte in ("workbook", "book"):
             if parte in planos and _excel4(ole.openstream(planos[parte]).read()):
                 p.ve(NARANJA, "Lleva macros de las antiguas (Excel 4), muy usadas para colar virus", "xlm")
+        if any(n[0].startswith("__substg1.0_") for n in nombres):
+            _outlook(t, p, ole, nombres)
+            return
         msi = ole.root is not None and ole.root.clsid.upper().startswith("000C1084")
         for ruta in nombres:
             nombre = _nombre_msi(ruta[-1]) if msi else ruta[-1]
@@ -585,6 +604,54 @@ def _ole(t, p: Pieza, d) -> None:
                 for i, dentro in tallar.escondidos(datos, "datos", 0)[:4]:
                     if hija := t.guardar(p, f"{_limpio(nombre) or 'parte'} en {i}.{dentro}", [datos[i:]]):
                         hija.tallada = True
+
+
+def _outlook(t, p: Pieza, ole, nombres: list[list[str]], dentro: tuple[str, ...] = (), nivel: int = 0) -> None:
+    """Un correo guardado desde Outlook (.msg): se rehace como un correo normal, con sus adjuntos y sus nombres."""
+    p.tipo = "outlook"
+    campos: dict[str, bytes] = {}
+    adjuntos: dict[str, dict[str, bytes]] = {}
+    metidos: set[str] = set()
+    for ruta in nombres:
+        if tuple(ruta[:len(dentro)]) != dentro:
+            continue
+        resto = ruta[len(dentro):]
+        ficha = resto[-1].lower().removeprefix("__substg1.0_")
+        if len(resto) == 1 and re.fullmatch(r"(007d|0037|0c1a|0c1f|5d01|1000|1013)(001f|001e|0102)", ficha):
+            campos[ficha[:4]] = _texto_msg(ole.openstream(ruta).read(), ficha[4:])
+        elif len(resto) > 1 and resto[0].lower().startswith("__attach"):
+            if len(resto) == 2 and re.fullmatch(r"(3701|3704|3707)(001f|001e|0102)", ficha):
+                crudo = ole.openstream(ruta).read()
+                adjuntos.setdefault(resto[0], {})[ficha[:4]] = crudo if ficha[:4] == "3701" else _texto_msg(crudo, ficha[4:])
+            elif resto[1].lower() == "__substg1.0_3701000d":  # un correo dentro de otro
+                metidos.add(resto[0])
+    cabeceras = campos.get("007d", b"")
+    if not cabeceras:
+        nombre, direccion = (campos.get(k, b"").decode("utf-8", "replace") for k in ("0c1a", "0c1f"))
+        direccion = campos.get("5d01", b"").decode("utf-8", "replace") or direccion
+        cabeceras = f'From: "{re.sub(chr(34), "", nombre)}" <{direccion}>\nSubject: {campos.get("0037", b"").decode("utf-8", "replace")}'.encode()
+    cabeceras = re.sub(rb"(?im)^(content-|mime-version)[^\n]*(\n[ \t][^\n]*)*\n?", b"", cabeceras.replace(b"\r", b"").strip() + b"\n")
+    pagina, texto = campos.get("1013", b""), campos.get("1000", b"")
+    t.guardar(p, "mensaje.eml", [cabeceras.rstrip(b"\n") + b"\nMIME-Version: 1.0\nContent-Type: text/" + (b"html" if pagina else b"plain") + b"; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\n" + (pagina or texto)])
+    t.anota_claves(p, texto + b"\n" + pagina)
+    for cual, a in adjuntos.items():
+        nombre = (a.get("3707") or a.get("3704") or b"").decode("utf-8", "replace").split("\0", 1)[0] or "adjunto"
+        if "3701" in a:
+            t.guardar(p, nombre, [a["3701"]])
+    for cual in sorted(metidos):
+        if nivel < 8:
+            _outlook(t, p, ole, nombres, (*dentro, cual, "__substg1.0_3701000D"), nivel + 1)
+        else:
+            p.falla("Lleva demasiados correos uno dentro de otro")
+
+
+def _texto_msg(datos: bytes, tipo: str) -> bytes:
+    if tipo == "001f":
+        return datos.decode("utf-16-le", "replace").rstrip("\0").encode("utf-8")
+    try:
+        return datos.rstrip(b"\0").decode("utf-8").encode()
+    except UnicodeDecodeError:
+        return datos.rstrip(b"\0").decode("cp1252", "replace").encode("utf-8")
 
 
 LETRAS_MSI = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz._"
@@ -1060,6 +1127,16 @@ def _phar(t, p: Pieza, d, i: int) -> bool:
         return False
 
 
+def _crx(t, p: Pieza, d) -> None:
+    """Una extensión de Chrome: su firma, y detrás un ZIP."""
+    version, a, b = struct.unpack_from("<III", d.ljust(16, b"\0") if isinstance(d, bytes) else d[:16].ljust(16, b"\0"), 4)
+    i = 16 + a + b if version == 2 else 12 + a
+    if d[i:i + 2] != b"PK":
+        p.falla("La extensión está dañada: no se ha podido abrir")
+        return
+    t.guardar(p, "extension.zip", _trozos(d, i, len(d)))
+
+
 def _texto(t, p: Pieza, d) -> None:
     if (d[:2] == b"#!" or d[:5] == b"<?php") and (d.find(b"\0") >= 0 or d.find(b"__HALT_COMPILER();") >= 0):
         _tras_el_script(t, p, d)
@@ -1078,4 +1155,4 @@ def _texto(t, p: Pieza, d) -> None:
 
 
 ABRIDORES = {"activemime": _activemime, "zip": _zip, "tar": _tar, "flujo": _flujo, "orden": _orden, "7z": _con_siete, "ole": _ole, "pdf": _pdf, "rtf": _rtf,
-             "correo": _correo, "onenote": _onenote, "tnef": _tnef, "asar": _asar}
+             "correo": _correo, "onenote": _onenote, "tnef": _tnef, "asar": _asar, "crx": _crx}

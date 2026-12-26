@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 import struct
 
+from . import engano, permisos
 from .modelo import NARANJA, NOTA, ROJO, Pieza
 from .tipos import EJECUTABLES, SCRIPTS, a_texto, extension
 
@@ -69,8 +70,13 @@ def mirar(p: Pieza, datos: bytes, ruta=None) -> None:
         _texto(p, a_texto(datos))
     elif p.tipo == "lnk":
         _acceso(p, datos)
+    elif p.tipo == "correo":
+        engano.correo(p, datos)
+    elif p.tipo == "axml" and p.nombre.endswith("AndroidManifest.xml"):
+        permisos.android(p, datos)
     elif p.tipo == "texto":
-        _hoja(p, a_texto(datos))
+        if not (p.nombre.endswith("manifest.json") and permisos.extension(p, a_texto(datos))):
+            _hoja(p, a_texto(datos))
     elif p.tipo == "pe":
         _pe(p, datos, ruta)
     elif p.tipo == "guion":
@@ -116,6 +122,8 @@ def _texto(p: Pieza, texto: str) -> None:
         _office(p, texto)
         return
     if p.tipo == "html":
+        if engano.pide_clave(texto):
+            p.ve(NOTA, "Pide una contraseña", "pide-clave")
         fabrica = ("mssaveoropenblob" in bajo or "createobjecturl" in bajo) and ("atob" in bajo or "uint8array" in bajo) and (".click" in bajo or "download" in bajo)
         if fabrica and any("escrito en base64" in s.texto for s in p.senales):
             p.ve(ROJO, "Al abrirla fabrica un archivo y te lo descarga: así se cuelan virus por correo", "html-smuggling")
@@ -323,10 +331,12 @@ def contexto(piezas: list[Pieza]) -> None:
         if p.padre is None:
             continue
         padre = piezas[p.padre]
+        if padre.tipo in ("correo", "outlook", "tnef") and p.nombre != "mensaje.html" and any(s.regla == "pide-clave" for s in p.senales):
+            p.ve(NARANJA, "Es una página adjunta a un correo que te pide una contraseña: así se roban cuentas", "pagina-que-pide-clave")
         if p.tipo in PELIGRO and p.tipo not in ("python", "shell", "php", "perl", "ruby") and not p.nombre.startswith("macro "):
             a = padre
             while a is not None:
-                if a.tipo in ("correo", "tnef"):
+                if a.tipo in ("correo", "tnef", "outlook"):
                     p.ve(NARANJA, "Viene dentro de un correo, y es algo que se ejecuta", "adjunto")
                     break
                 a = piezas[a.padre] if a.padre is not None else None

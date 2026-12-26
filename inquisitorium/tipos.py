@@ -12,14 +12,14 @@ CONTENEDORES = {
     "lzip": "orden", "7z": "7z", "rar": "7z", "cab": "7z", "arj": "7z", "lzh": "7z", "iso": "7z", "udf": "7z", "wim": "7z",
     "rpm": "7z", "ar": "7z", "cpio": "7z", "chm": "7z", "dmg": "7z", "squashfs": "7z", "cramfs": "7z", "vhd": "7z", "vhdx": "7z",
     "vmdk": "7z", "qcow": "7z", "vdi": "7z", "xar": "7z", "compress": "7z", "mslz": "7z", "disco": "7z", "partido": "7z", "asar": "asar",
-    "ole": "ole", "pdf": "pdf", "rtf": "rtf", "correo": "correo", "onenote": "onenote", "tnef": "tnef", "activemime": "activemime",
+    "ole": "ole", "pdf": "pdf", "rtf": "rtf", "correo": "correo", "onenote": "onenote", "tnef": "tnef", "activemime": "activemime", "crx": "crx",
 }
 EJECUTABLES = {"pe", "elf", "macho", "dex", "java", "msdos", "sis"}
 SCRIPTS = {"powershell", "batch", "vbs", "javascript", "hta", "shell", "python", "wsf", "php", "perl", "ruby", "autoit", "reg", "inf"}
 ACCESOS = {"lnk", "url", "desktop"}
 
 FIRMAS = [
-    (0, b"PK\x03\x04", "zip"), (0, b"PK\x05\x06", "zip"), (0, b"PK\x07\x08", "zip"), (0, b"PK00PK", "zip"),
+    (0, b"PK\x03\x04", "zip"), (0, b"PK\x05\x06", "zip"), (0, b"PK\x07\x08", "zip"), (0, b"PK00PK", "zip"), (0, b"Cr24", "crx"),
     (0, b"7z\xbc\xaf\x27\x1c", "7z"), (0, b"Rar!\x1a\x07", "rar"), (0, b"\x1f\x8b\x08", "gzip"), (0, b"BZh", "bzip2"),
     (0, b"\xfd7zXZ\x00", "xz"), (0, b"\x28\xb5\x2f\xfd", "zstd"), (0, b"\x04\x22\x4d\x18", "lz4"), (0, b"LZIP", "lzip"),
     (0, b"MSCF\x00\x00\x00\x00", "cab"), (0, b"`\xea", "arj"), (0, b"MSWIM\x00\x00\x00", "wim"), (0, b"\xed\xab\xee\xdb", "rpm"),
@@ -36,7 +36,7 @@ FIRMAS = [
     (0, b"\x89PNG\r\n\x1a\n", "png"), (0, b"\xff\xd8\xff", "jpeg"), (0, b"GIF87a", "gif"), (0, b"GIF89a", "gif"), (0, b"BM", "bmp"),
     (0, b"II*\x00", "tiff"), (0, b"MM\x00*", "tiff"), (0, b"\x00\x00\x01\x00", "ico"), (0, b"8BPS", "psd"), (4, b"ftyp", "mp4"),
     (0, b"ID3", "mp3"), (0, b"\xff\xfb", "mp3"), (0, b"OggS", "ogg"), (0, b"fLaC", "flac"), (0, b"\x1aE\xdf\xa3", "mkv"),
-    (0, b"wOFF", "fuente"), (0, b"wOF2", "fuente"), (0, b"OTTO", "fuente"), (0, b"\x00\x01\x00\x00\x00", "fuente"), (0, b"ttcf", "fuente"), (0, b"\x80\x01", "fuente"), (0, b"%!PS-AdobeFont", "fuente"),
+    (0, b"wOFF", "fuente"), (0, b"wOF2", "fuente"), (0, b"OTTO", "fuente"), (0, b"\x00\x01\x00\x00\x00", "fuente"), (0, b"ttcf", "fuente"), (0, b"\x03\0\x08\0", "axml"), (0, b"\x80\x01", "fuente"), (0, b"%!PS-AdobeFont", "fuente"),
     (0, b"SQLite format 3\x00", "sqlite"), (0, b"\x00asm", "wasm"), (0, b"FWS", "swf"), (0, b"CWS", "swf"), (0, b"ZWS", "swf"),
     (0, b"%!PS", "postscript"), (0, b"\xde\x12\x04\x95", "gettext"), (0, b"\x95\x04\x12\xde", "gettext"),
     (0, b"-----BEGIN PGP MESSAGE", "cifrado"), (0, b"Salted__", "cifrado"), (0, b"LUKS\xba\xbe", "cifrado"), (0, b"age-encryption.org/", "cifrado"),

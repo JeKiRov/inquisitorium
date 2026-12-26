@@ -1,4 +1,5 @@
 """La herramienta entera: celda, motores, veredicto, salida y comando."""
+import hashlib
 import io
 import json
 import os
@@ -14,7 +15,7 @@ from unittest import mock
 
 from base import EICAR, programa, zip_de
 from inquisitorium import aislar, cli, consultar, motores, veredicto
-from inquisitorium.modelo import NARANJA, ROJO, Limites, Pieza, Senal
+from inquisitorium.modelo import NARANJA, NOTA, ROJO, Limites, Pieza, Senal
 
 REGLA = 'rule Prueba_Mala { meta: score = 80 description = "de mentira" strings: $a = "marca-inofensiva-1" condition: $a }\nrule SUSP_Prueba { strings: $a = "marca-inofensiva-2" condition: $a }\n'
 
@@ -128,9 +129,38 @@ class Entero(unittest.TestCase):
         self.assertIn("&lt;img src=x&gt;", informe.read_text())
         self.assertNotIn("<img", informe.read_text())
         codigo, texto, _ = self.orden(str(malo), "--json")
-        self.assertEqual((codigo, json.loads(texto)["circuito"]), (2, "rojo"))
+        self.assertEqual((codigo, json.loads(texto)["resultado"]), (2, "rojo"))
         self.assertEqual(json.loads(texto)["malicioso"][0]["ruta"][0], "malo.zip")
         self.assertEqual(self.orden("/no/existe")[0], 3)
+
+    def test_solo_un_motor_marca_el_zip(self):
+        """El caso de un falso positivo de ClamAV: marca un ZIP inofensivo y nada de lo que lleva dentro."""
+        if not self.con_clamav:
+            self.skipTest("falta clamscan")
+        for dentro, titulo in (({"nota.txt": "hola"}, "No lo abras sin comprobarlo. ClamAV dice que es malicioso, y es el único."),
+                               ({"factura.pdf.exe": programa()}, "No lo abras. Es un programa disfrazado, y ClamAV dice que es malicioso.")):
+            with self.subTest(titulo):
+                bueno = zip_de(dentro)
+                (self.d / "prueba.zip").write_bytes(bueno)
+                (self.d / "datos/clamav/falsa.hsb").write_text(f"{hashlib.sha256(bueno).hexdigest()}:{len(bueno)}:Win.Trojan.Falsa-1\n")
+                codigo, texto, _ = self.orden(str(self.d / "prueba.zip"), "--html", str(self.d / "i.html"))
+                self.assertEqual(codigo, 2, texto)  # sigue siendo rojo: un motor solo también puede acertar
+                for frase in (titulo, "Malicioso según ClamAV", "Win.Trojan.Falsa-1", "solo lo dice ClamAV. YARA y las señales propias también lo han mirado", "eso no prueba que sea inofensivo",
+                              "Marca prueba.zip como conjunto", "gui/file/" + hashlib.sha256(bueno).hexdigest(), "avisa a quien mantiene esa firma", "ni lo borres hasta comprobarlo"):
+                    self.assertIn(frase, texto)
+                self.assertEqual("El engaño no es una falsa alarma" in texto, "factura.pdf.exe" in dentro)
+                self.assertIn("¿Y si es una falsa alarma?", (self.d / "i.html").read_text())
+                ficha = json.loads(self.orden(str(self.d / "prueba.zip"), "--json")[1])
+                self.assertEqual((ficha["resultado"], ficha["sin_confirmar"], ficha["malicioso"][0]["acusan"]), ("rojo", True, ["ClamAV"]))
+
+    def test_cuando_coinciden_no_se_siembran_dudas(self):
+        if not self.con_clamav:
+            self.skipTest("falta clamscan")
+        (self.d / "a.zip").write_bytes(zip_de({"c.txt": "marca-inofensiva-1 marca-inofensiva-3"}))
+        _, texto, _ = self.orden(str(self.d / "a.zip"))
+        self.assertIn("ClamAV y YARA coinciden en que es malicioso", texto)
+        self.assertNotIn("falsa alarma", texto)
+        self.assertIn("Si no lo has abierto, bórralo.", texto)
 
     def test_eicar_entero(self):
         self.assertEqual(self.juzga({"a.zip": zip_de({"eicar.com": EICAR})})["color"], "rojo")
@@ -180,7 +210,26 @@ class Veredicto(unittest.TestCase):
         self.assertTrue(q.fallos)
 
 
+class Firmas(unittest.TestCase):
+    def test_lo_que_clamav_solo_sospecha_no_es_rojo(self):
+        for firma, nivel in (("Win.Trojan.Agent-1", ROJO), ("Zip.Suspect.WinDoubleExtension-zippwd", NARANJA), ("PUA.Win.Tool.X-1", NARANJA), ("Heuristics.Phishing.Email", NARANJA), ("Win.Trojan.Suspectus-1", ROJO)):
+            with self.subTest(firma):
+                p = Pieza(3, None, "a.zip", None, 0)
+                motores.lee_clamav({3: p}, f"/x/lista/0000003: {firma} FOUND\n")
+                self.assertEqual([s.nivel for s in p.senales], [nivel])
+
+
 class Consulta(unittest.TestCase):
+    def test_primero_lo_acusado_y_se_cuenta_si_sale_limpio(self):
+        exe = Pieza(0, None, "a.exe", None, 0, tam=5, sha256="a" * 64, tipo="pe")
+        texto = Pieza(1, None, "nota.txt", 0, 1, tam=5, sha256="b" * 64, tipo="texto", senales=[Senal(ROJO, "Win.Trojan.X", "ClamAV", "Win.Trojan.X")])
+        self.assertEqual([p.nombre for p in consultar.interesantes([exe, texto])], ["nota.txt", "a.exe"])
+        respuestas = iter([{"data": {"attributes": {"last_analysis_stats": {"malicious": 0, "undetected": 70}}}}, None])
+        with mock.patch.object(consultar, "_pide", lambda _: next(respuestas)), mock.patch.dict(os.environ, {"MALWAREBAZAAR_CLAVE": "", "VIRUSTOTAL_CLAVE": "k"}):
+            consultar.consultar([exe, texto], duerme=lambda s: None)
+        self.assertEqual(texto.senales[-1].texto, "Ninguno de los 70 antivirus de VirusTotal lo marca")
+        self.assertEqual((exe.senales[0].nivel, exe.senales[0].texto), (NOTA, "VirusTotal no lo ha visto nunca"))
+
     def test_solo_sale_la_huella(self):
         exe = Pieza(0, None, "nomina-secreta.exe", None, 0, tam=5, sha256="a" * 64, tipo="pe")
         foto = Pieza(1, None, "foto.png", 0, 1, tam=5, sha256="b" * 64, tipo="png")

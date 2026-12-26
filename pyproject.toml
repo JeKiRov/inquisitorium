@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "inquisitorium"
-description = "Análisis estático de correos, documentos y comprimidos en Linux con ClamAV y YARA."
+description = "Busca malware y engaños en correos, documentos, apps y comprimidos en Linux, sin ejecutarlos."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Adrián Navarro (JeKiRo)" }]
-keywords = ["malware", "yara", "clamav", "antivirus", "analisis", "ciberseguridad"]
+keywords = ["malware", "yara", "clamav", "antivirus", "analisis", "phishing", "ciberseguridad"]
 classifiers = ["Environment :: Console", "Natural Language :: Spanish", "Operating System :: POSIX :: Linux", "Topic :: Security"]
 dependencies = ["yara-x>=1.0", "olefile>=0.47", "pefile>=2023.2.7", "pikepdf>=8", "msoffcrypto-tool>=5.4"]
 dynamic = ["version"]

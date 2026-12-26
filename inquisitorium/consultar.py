@@ -8,7 +8,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from .modelo import NARANJA, ROJO, Pieza
+from .modelo import NARANJA, NOTA, ROJO, Pieza
 from .tipos import CONTENEDORES, EJECUTABLES, SCRIPTS
 
 BAZAAR = "https://mb-api.abuse.ch/api/v1/"
@@ -17,8 +17,10 @@ MAXIMO = {"MalwareBazaar": 200, "VirusTotal": 20}
 
 
 def interesantes(piezas: list[Pieza]) -> list[Pieza]:
-    """Primero lo que se ejecuta, luego lo que has dado y los documentos; las fotos y textos, no."""
+    """Primero lo que ya está acusado, para tener otra opinión. Después lo que se ejecuta, luego lo que has dado y los documentos; las fotos y textos, no."""
     def orden(p: Pieza) -> int:
+        if any(s.nivel >= NARANJA for s in p.senales):
+            return -1
         if p.tipo in EJECUTABLES:
             return 0
         if p.nivel == 0:
@@ -51,10 +53,14 @@ def _bazaar(p: Pieza, clave: str) -> None:
 
 def _virustotal(p: Pieza, clave: str) -> None:
     r = _pide(urllib.request.Request(VIRUSTOTAL + p.sha256, headers={"x-apikey": clave, "User-Agent": "inquisitorium"}))
-    if r:
+    if not r:
+        p.ve(NOTA, "VirusTotal no lo ha visto nunca", "virustotal-nuevo", "VirusTotal")
+    else:
         cuenta = r["data"]["attributes"]["last_analysis_stats"]
         malos, total = int(cuenta.get("malicious", 0)), sum(int(cuenta.get(k, 0)) for k in ("malicious", "suspicious", "undetected", "harmless"))
-        if malos:
+        if not malos:
+            p.ve(NOTA, f"Ninguno de los {total} antivirus de VirusTotal lo marca", "virustotal-limpio", "VirusTotal")
+        else:
             p.ve(ROJO if malos >= 5 else NARANJA, f"{malos} de {total} antivirus de VirusTotal lo marcan", "virustotal", "VirusTotal")
 
 

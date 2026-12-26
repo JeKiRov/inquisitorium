@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .modelo import NARANJA, ROJO, Pieza
+from .paquetes import instalar
 
 REGLAS = "https://github.com/YARAHQ/yara-forge/releases/latest/download/yara-forge-rules-core.zip"
 DIAS = {"ClamAV": 7, "YARA": 45}
@@ -78,7 +79,7 @@ def _al_dia(m: Motor) -> Motor:
 def estado() -> list[Motor]:
     salida = []
     if not shutil.which("clamscan"):
-        salida.append(Motor("ClamAV", False, problema="no está instalado: sudo apt install clamav"))
+        salida.append(Motor("ClamAV", False, problema=f"no está instalado: {instalar('clamav')}"))
     elif not (base := base_clamav()):
         salida.append(Motor("ClamAV", False, problema="no tiene firmas: lanza «inquisitorium actualizar»"))
     else:
@@ -89,6 +90,16 @@ def estado() -> list[Motor]:
     except (OSError, ValueError, KeyError):
         salida.append(Motor("YARA", False, problema="no tiene reglas: lanza «inquisitorium actualizar»"))
     return salida
+
+
+def abre_rar() -> bool:
+    if shutil.which("unrar"):
+        return True
+    programa = next((p for p in ("7zz", "7z", "7za") if shutil.which(p)), "")
+    try:
+        return bool(programa) and b"Rar5" in subprocess.run([programa, "i"], capture_output=True, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 # -- puesta al día -----------------------------------------------------------
@@ -140,7 +151,7 @@ def _actualiza_clamav(di) -> bool:
         di(f"  ClamAV  al día (la base del sistema, del {fecha:%d/%m/%Y})")
         return True
     if not shutil.which("freshclam"):
-        di("  ClamAV  falta el programa: sudo apt install clamav")
+        di(f"  ClamAV  falta el programa: {instalar('clamav')}")
         return False
     propia = datos() / "clamav"
     propia.mkdir(exist_ok=True)
@@ -231,7 +242,7 @@ def lee_clamav(piezas: dict[int, Pieza], salida: str) -> None:
                 p.falla("ClamAV no lo ha podido mirar entero")
         elif firma.startswith("Heuristics.Encrypted"):
             continue
-        elif firma.startswith(("PUA.", "Heuristics.")) or ".PUA." in firma:
+        elif firma.startswith(("PUA.", "Heuristics.")) or re.search(r"\.(PUA|Suspect(ed)?)\.", firma, re.I):  # Zip.Suspect.WinDoubleExtension-zippwd: mira el nombre, no el contenido
             p.ve(NARANJA, f"{firma} (programa no deseado o sospechoso)", firma, "ClamAV")
         else:
             p.ve(ROJO, firma, firma, "ClamAV")
