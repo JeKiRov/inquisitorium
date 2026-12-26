@@ -80,9 +80,9 @@ def terminal(r: dict, flujo=None, todo: bool = False) -> None:
         for ruta, motivos, suma in grupo[:corte]:
             di("  " + pinta(ruta, "1"))
             for m in motivos[:6]:
-                di("    " + pinta("•", TINTA[color]) + f" {m}")
+                di(f"    {m}")
             if len(motivos) > 6:
-                di(f"    • y {len(motivos) - 6} motivos más")
+                di(f"    y {len(motivos) - 6} motivos más")
             di(pinta(f"    {suma}", "2"))
         if len(grupo) > corte:
             di(f"  … y {len(grupo) - corte} más (con --todo salen todos)")
@@ -91,9 +91,9 @@ def terminal(r: dict, flujo=None, todo: bool = False) -> None:
     if r["ciegos"] or r["pegas"]:
         di(pinta("Lo que no se ha podido mirar", "1;33"))
         for pega in r["pegas"]:
-            di("  " + pinta("•", "33") + f" {pega}")
+            di(f"  {pega}")
         for p in r["ciegos"][:corte]:
-            di("  " + pinta("•", "33") + f" {camino(r['piezas'], p)}: {'; '.join(p.fallos)}")
+            di(f"  {camino(r['piezas'], p)}: {'; '.join(p.fallos)}")
         if len(r["ciegos"]) > corte:
             di(f"  … y {len(r['ciegos']) - corte} más (con --todo salen todos)")
         di()
@@ -102,10 +102,12 @@ def terminal(r: dict, flujo=None, todo: bool = False) -> None:
     if notas:
         di(pinta("Para que lo sepas", "1"))
         for p in notas:
-            di(f"  • {camino(r['piezas'], p)}: {'; '.join(s.texto for s in p.senales if s.nivel == NOTA)}")
+            di(f"  {camino(r['piezas'], p)}: {'; '.join(s.texto for s in p.senales if s.nivel == NOTA)}")
         di()
-    di(f"Mirados {_cuenta(r)} · {medida(sum(p.tam for p in r['piezas'] if p.padre is None))} · {str(r['segundos']).replace('.', ',')} s")
-    di("Motores: " + " · ".join([_motor(m) for m in r["motores"]] + ["señales propias"]) + ("" if r["celda"] else " · " + pinta("SIN CELDA", "1;33")))
+    di(f"Revisados {_cuenta(r)}")
+    di(f"Tamaño: {medida(sum(p.tam for p in r['piezas'] if p.padre is None))}")
+    di(f"Tiempo: {str(r['segundos']).replace('.', ',')} s")
+    di("Motores: " + ", ".join([_motor(m) for m in r["motores"]] + ["señales propias"]) + ("" if r["celda"] else "  " + pinta("SIN CELDA", "1;33")))
     for linea in r.get("consulta", []):
         di(f"Consulta: {linea}")
     if raros := _desconocidos(r["piezas"]):
@@ -169,7 +171,7 @@ def en_html(r: dict) -> str:
     return f"""<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>Inquisitorium · {r['color']}</title><style>
+<title>Inquisitorium ({r['color']})</title><style>
 :root{{color-scheme:light dark;--t:{tono};--f:#fbfaf7;--x:#1d1d1b;--s:#66645e;--l:#dcd9d0}}
 @media(prefers-color-scheme:dark){{:root{{--f:#161614;--x:#ecebe6;--s:#a19e95;--l:#34332f}}}}
 *{{box-sizing:border-box}}body{{margin:0;background:var(--f);color:var(--x);font:16px/1.55 system-ui,sans-serif}}
@@ -179,11 +181,11 @@ h1{{margin:0;font-size:clamp(30px,6vw,46px);line-height:1.1;letter-spacing:-.01e
 .ruta{{margin:0;font-weight:600;overflow-wrap:anywhere}}li{{overflow-wrap:anywhere}}.suma{{margin:0;color:var(--s);font:12px ui-monospace,monospace;overflow-wrap:anywhere}}
 .pie{{color:var(--s);margin-top:36px;border-top:1px solid var(--l);padding-top:14px;font-size:14px}}details{{margin-top:32px}}summary{{cursor:pointer;font-weight:600}}
 .tabla{{overflow-x:auto}}table{{border-collapse:collapse;width:100%;font-size:14px;margin-top:10px}}td{{border-top:1px solid var(--l);padding:5px 8px 5px 0}}.n{{text-align:right;white-space:nowrap}}a{{color:inherit}}
-</style></head><body><header><div><h1>Inquisitorium · {r['color']}</h1><p>{e(r['titulo'])}</p></div></header><main>
+</style></head><body><header><div><h1>Inquisitorium ({r['color']})</h1><p>{e(r['titulo'])}</p></div></header><main>
 {lista('Malicioso', r['malos'], ROJO)}{lista('Sospechoso', r['raros'], NARANJA)}
 {f'<h2>Lo que no se ha podido mirar</h2><ul class=ciego>{ciego}</ul>' if ciego else ''}
 <details><summary>Todo lo que se ha abierto ({len(r['piezas'])})</summary><div class=tabla><table>{dentro}</table></div></details>
-<p class=pie>{e(dados[:300])}<br>Mirados {e(_cuenta(r))} el {datetime.now():%d/%m/%Y a las %H:%M}. Motores: {e(' · '.join(_motor(m) for m in r['motores']))} y señales propias.<br>
+<p class=pie>{e(dados[:300])}<br>Mirados {e(_cuenta(r))} el {datetime.now():%d/%m/%Y a las %H:%M}. Motores: {e(', '.join(_motor(m) for m in r['motores']))} y señales propias.<br>
 {'Verde no es una garantía: un virus nuevo puede no estar en ninguna lista. ' if r['color'] == 'verde' else ''}<a href="{PROYECTO}">Inquisitorium {__version__}</a></p>
 </main></body></html>
 """

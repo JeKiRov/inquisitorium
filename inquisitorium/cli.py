@@ -58,7 +58,7 @@ def ver_estado() -> int:
     for programa, para, paquete in (("7z", "abre la mayoría de comprimidos", "7zip"), ("zstd", "abre .zst", "zstd"), ("lz4", "abre .lz4", "lz4"), ("lzip", "abre .lz", "lzip"), ("innoextract", "abre instaladores Inno Setup", "innoextract")):
         hay = shutil.which(programa) or programa == "7z" and (shutil.which("7zz") or shutil.which("7za"))
         bien &= bool(hay) or programa != "7z"
-        print(f"  {'✓' if hay else '✗' if programa == '7z' else '·'} {programa:<12}{para if hay else f'falta ({para}): sudo apt install {paquete}'}")
+        print(f"  {'✓' if hay else '✗' if programa == '7z' else '-'} {programa:<12}{para if hay else f'falta ({para}): sudo apt install {paquete}'}")
     return 0 if bien else 1
 
 

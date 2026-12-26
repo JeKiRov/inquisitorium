@@ -74,4 +74,6 @@ python -m unittest discover -s tests
 
 Las pruebas generan archivos inofensivos y usan reglas de ejemplo. Algunas requieren ClamAV y Bubblewrap. Si quieres comunicar un falso positivo, incluye la huella y el motivo del aviso. Evita adjuntar archivos sospechosos o informes con datos privados.
 
-[Proyecto en JeKiRo](https://jekiro.com/proyectos/inquisitorium) · [Licencia MIT](LICENSE). Las reglas YARA y las firmas de ClamAV tienen sus propias licencias.
+[Proyecto en JeKiRo](https://jekiro.com/proyectos/inquisitorium)
+
+[Licencia MIT](LICENSE). Las reglas YARA y las firmas de ClamAV tienen sus propias licencias.
