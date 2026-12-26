@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "inquisitorium"
+description = "Análisis estático de correos, documentos y comprimidos en Linux con ClamAV y YARA."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Adrián Navarro (JeKiRo)" }]
+keywords = ["malware", "yara", "clamav", "antivirus", "analisis", "ciberseguridad"]
+classifiers = ["Environment :: Console", "Natural Language :: Spanish", "Operating System :: POSIX :: Linux", "Topic :: Security"]
+dependencies = ["yara-x>=1.0", "olefile>=0.47", "pefile>=2023.2.7", "pikepdf>=8", "msoffcrypto-tool>=5.4"]
+dynamic = ["version"]
+
+[project.urls]
+Web = "https://jekiro.com/proyectos/inquisitorium"
+Codigo = "https://github.com/JeKiRov/inquisitorium"
+
+[project.scripts]
+inquisitorium = "inquisitorium.cli:main"
+
+[tool.setuptools]
+packages = ["inquisitorium"]
+
+[tool.setuptools.dynamic]
+version = { attr = "inquisitorium.__version__" }
